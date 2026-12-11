@@ -96,6 +96,7 @@ def how_to_inst_pvp_class():
         '    input_dir = None, # Top-level location of input data (nc or zarr) to use in verification)\n' 
         '    output_dir = None, # Top-level location for output data (stats and plots)\n'
         '    user_dir = None,\n' 
+        '    fig_output_label = None,\n'
         '    poster = False)') 
 
 class PrecipVerificationProcessor(object):
@@ -121,7 +122,8 @@ class PrecipVerificationProcessor(object):
                  percentiles = [95, 99], # Percentiles to calculate
                  input_dir = None, # Top-level location of input data (nc or zarr) to use in verification) 
                  output_dir = None, # Top-level location for output data (stats and plots)
-                 user_dir = None, 
+                 user_dir = None,
+                 fig_output_label = None, 
                  poster = False): 
 
         self.LOAD_DATA = LOAD_DATA
@@ -193,6 +195,11 @@ class PrecipVerificationProcessor(object):
         self.poster_font_increase = 0
         if poster:
             self.poster_font_increase = 2
+                 
+        # String to replace long list of individual concatenated dataset names
+        # in output figures. Useful if there are many datasets, e.g., for EXCEED.
+        # Set to None to include dataset names in figure output names
+        self.fig_output_label = fig_output_label
 
         # Create lists of valid datetimes at the desired temporal resolution and at a daily cadence
         self.start_dt_str = start_dt_str
@@ -878,6 +885,9 @@ class PrecipVerificationProcessor(object):
             case "mean":
                 short_name = short_name + f" {time_period_type_str}{stat_type}"
                 long_name = f"{time_period_type_str.title()}{stat_type} of " + long_name
+            case "mean_error":
+                short_name = short_name + f" {time_period_type_str}{stat_type}"
+                long_name = f"{time_period_type_str.title()}{stat_type} of " + long_name
             case "mean_exclude_zeros": 
                 short_name = short_name + f" {time_period_type_str}{stat_type}"
                 long_name = f"{time_period_type_str.title()}{stat_type} of " + long_name
@@ -899,8 +909,10 @@ class PrecipVerificationProcessor(object):
             # Convert data coordinates to period beginning (easier to aggregate over different time periods this way)
             if (time_period_type is not None):
                 data_array = utils.convert_period_end_to_period_begin(da)
+                truth_data_array = utils.convert_period_end_to_period_begin(input_da_dict[self.truth_data_name])
             else:
                 data_array = da
+                truth_data_array = input_da_dict[self.truth_data_name]
 
             # If aggregating seasonally, dtimes, which in this case will be a list of lists defining
             # seasonal datetime ranges, wasn't defined above.
@@ -911,10 +923,13 @@ class PrecipVerificationProcessor(object):
             data_list = [] 
             for dtime in dtimes:
                 data_to_aggregate = self._determine_agg_data_from_time_period_type(data_array, time_period_type, dtime)
+                truth_data_to_aggregate = self._determine_agg_data_from_time_period_type(truth_data_array, time_period_type, dtime)
 
                 match stat_type:
                     case "mean":
                         data = data_to_aggregate.mean(dim = agg_dims)
+                    case "mean_error":
+                        data = data_to_aggregate.mean(dim = agg_dims) - truth_data_to_aggregate.mean(dim = agg_dims)
                     case "mean_exclude_zeros":
                         data = data_to_aggregate.where(data_to_aggregate > 0.0).mean(dim = agg_dims)
                     case "max":
@@ -933,8 +948,9 @@ class PrecipVerificationProcessor(object):
                 agg_da.coords[dim_name] = dtimes 
             pdp.add_attributes_to_data_array(agg_da,
                                              short_name = short_name, 
-                                             long_name = long_name, 
-                                             units = da.units)
+                                             long_name = long_name,
+                                             units = da.units,
+                                             interval_hours = da.interval_hours)
             agg_data_dict[data_name] = agg_da 
 
             # Output to netCDF
@@ -1982,8 +1998,12 @@ class PrecipVerificationProcessor(object):
             axis.legend(loc = "best", prop = {"size": 15})
 
             # Save figure 
+            if (self.fig_output_label is None):
+                data_names_str = self.data_names_str 
+            else:
+                data_names_str = f"{self.fig_output_label}."
             fig.tight_layout()
-            fig_name = f"{which_stat}_threshold_mm.{self.data_names_str}{time_period_type}.{short_name}.{dt_str_ext}.{self.region}.png"
+            fig_name = f"{which_stat}_threshold_mm.{data_names_str}{time_period_type}.{short_name}.{dt_str_ext}.{self.region}.png"
             fig_path = os.path.join(self.plot_output_dir, fig_name)
             print(f"Saving {fig_path}")
             plt.savefig(fig_path)
@@ -2096,6 +2116,11 @@ class PrecipVerificationProcessor(object):
             else:
                 ylims = (0, 1.0)
                 yticks = np.arange(0, 1.1, 0.1)
+        
+            if (self.fig_output_label is None):
+                data_names_str = self.data_names_str 
+            else:
+                data_names_str = f"{self.fig_output_label}."
 
             # Create figure; set figure title; axis labels and figure name
             short_name = pdp.format_short_name(da_dict[self.truth_data_name])
@@ -2110,15 +2135,15 @@ class PrecipVerificationProcessor(object):
                     pctl_over_eval_period_str = "" 
                 title = f"FSS vs. radius, {self.region} {short_name} (t = {self.fixed_fss_eval_threshold:0.1f}{fixed_threshold_units}): {dt_str}"
                 xlabel = f"Evaluation radius ({self.fss_eval_radius_units})" 
-                fig_name = f"FSSradius.{self.data_names_str}thresh{self.fixed_fss_eval_threshold:0.1f}{fixed_threshold_units_no_space}{pctl_over_eval_period_str}.{time_period_type}.{short_name}.{dt_str_ext}.{self.region}.png"
+                fig_name = f"FSSradius.{data_names_str}thresh{self.fixed_fss_eval_threshold:0.1f}{fixed_threshold_units_no_space}{pctl_over_eval_period_str}.{time_period_type}.{short_name}.{dt_str_ext}.{self.region}.png"
             elif (eval_type == evaluate_by_radius_ari_threshold_kw_str): 
                 title = f"FSS vs. radius, {self.region} {short_name} (t = {self.fixed_fss_eval_threshold:04d} year ARI): {dt_str}"
                 xlabel = f"Evaluation radius ({self.fss_eval_radius_units})" 
-                fig_name = f"FSSradius.{self.data_names_str}thresh{self.fixed_fss_eval_threshold:04d}year_ari.{time_period_type}.{short_name}.{dt_str_ext}.{self.region}.png"
+                fig_name = f"FSSradius.{data_names_str}thresh{self.fixed_fss_eval_threshold:04d}year_ari.{time_period_type}.{short_name}.{dt_str_ext}.{self.region}.png"
             elif (eval_type == evaluate_by_ari_kw_str):
                 title = f"FSS of ARI exceedances, {self.region} {short_name} (r = {self.fixed_fss_eval_radius:0.2f} {self.fss_eval_radius_units}): {dt_str}"
                 xlabel = f"ARI (years)" 
-                fig_name = f"FSSari.{self.data_names_str}radius{self.fixed_fss_eval_radius:0.2f}{self.fss_eval_radius_units}.{time_period_type}.{short_name}.{dt_str_ext}.{self.region}.png"
+                fig_name = f"FSSari.{data_names_str}radius{self.fixed_fss_eval_radius:0.2f}{self.fss_eval_radius_units}.{time_period_type}.{short_name}.{dt_str_ext}.{self.region}.png"
             else: # Evaluate by threshold
                 title_prefix = "FSS"
                 figname_prefix = "FSS"
@@ -2133,7 +2158,7 @@ class PrecipVerificationProcessor(object):
                     pctl_over_eval_period_str = "" 
                 title = f"{title_prefix} vs. threshold, {self.region} {short_name} (r = {self.fixed_fss_eval_radius:0.2f} {self.fss_eval_radius_units}): {dt_str}"
                 xlabel = f"Threshold ({threshold_units})" 
-                fig_name = f"{figname_prefix}threshold_{threshold_units}{pctl_over_eval_period_str}.{self.data_names_str}radius{self.fixed_fss_eval_radius:0.2f}{self.fss_eval_radius_units}.{time_period_type}.{short_name}.{dt_str_ext}.{self.region}.png"
+                fig_name = f"{figname_prefix}threshold_{threshold_units}{pctl_over_eval_period_str}.{data_names_str}radius{self.fixed_fss_eval_radius:0.2f}{self.fss_eval_radius_units}.{time_period_type}.{short_name}.{dt_str_ext}.{self.region}.png"
             fig = plt.figure(figsize = (13, 10))
 
             plot_dicts_list = [ fss_agg_dict[dtime] ]
@@ -2256,8 +2281,12 @@ class PrecipVerificationProcessor(object):
 
         # Save figure
         plt.tight_layout()
+        if (self.fig_output_label is None):
+            data_names_str = self.data_names_str 
+        else:
+            data_names_str = f"{self.fig_output_label}."
         plt.legend(loc = "best", prop = {"size": 15})
-        fig_name = f"FSStimeseries.{self.data_names_str}radius{eval_radius:0.2f}{self.fss_eval_radius_units}.threshold{eval_threshold:0.1f}{self.fss_eval_threshold_units}.{short_name}.{self.daily_time_period_str}.{self.region}.png"
+        fig_name = f"FSStimeseries.{data_names_str}radius{eval_radius:0.2f}{self.fss_eval_radius_units}.threshold{eval_threshold:0.1f}{self.fss_eval_threshold_units}.{short_name}.{self.daily_time_period_str}.{self.region}.png"
         fig_path = os.path.join(self.plot_output_dir, fig_name)
         print(f"Saving {fig_path}")
         plt.savefig(fig_path)
@@ -2295,7 +2324,11 @@ class PrecipVerificationProcessor(object):
         # Configure basic info about the data
         num_da = len(data_dict.items())
         truth_da = data_dict[self.truth_data_name]
-        data_names_str = "".join(f"{key}." for key in data_dict.keys())
+
+        if (self.fig_output_label is None):
+            data_names_str = self.data_names_str 
+        else:
+            data_names_str = f"{self.fig_output_label}."
       
         # Configure subplot layout
         if (subplot_layout is None):
@@ -2450,7 +2483,11 @@ class PrecipVerificationProcessor(object):
         # Configure basic info about the data
         num_da = len(data_dict.items())
         truth_da = data_dict[self.truth_data_name]
-        data_names_str = "".join(f"{key}." for key in data_dict.keys())
+
+        if (self.fig_output_label is None):
+            data_names_str = self.data_names_str 
+        else:
+            data_names_str = f"{self.fig_output_label}."
         
         # Configure subplot layout
         if (subplot_layout is None):
@@ -2594,7 +2631,6 @@ class PrecipVerificationProcessor(object):
               '                ann_plot = True,\n'
               '                which_ann_text = ["all", "corr", "errors"],\n'
               '                pct_errors_ann_text = True,\n'
-              '                plot_truth_data = True,\n'
               '                plot_zero_line = False,\n'
               '                write_to_nc = False,\n'
               '                full_short_name_in_fig_name = False)')
@@ -2616,7 +2652,6 @@ class PrecipVerificationProcessor(object):
                         ann_plot = True,
                         which_ann_text = "all",
                         pct_errors_ann_text = True,
-                        plot_truth_data = True,
                         plot_zero_line = False,
                         write_to_nc = False,
                         full_short_name_in_fig_name = False):
@@ -2650,6 +2685,13 @@ class PrecipVerificationProcessor(object):
                 fig_name_prefix = stat_type 
                 if (plot_levels is None):
                     yticks = self.region_plot_config.ts_mean_precip_range 
+                    if (time_period_type == None) or (time_period_type == "daily"):
+                        yticks = 2.0 * np.copy(yticks)
+            case "mean_error":
+                title_string = f"{stat_type.title()}, {self.region}"
+                fig_name_prefix = stat_type
+                if (plot_levels is None):
+                    yticks = np.arange(-1, 1.1, 0.1)
                     if (time_period_type == None) or (time_period_type == "daily"):
                         yticks = 2.0 * np.copy(yticks)
             case "mean_exclude_zeros": 
@@ -2715,19 +2757,26 @@ class PrecipVerificationProcessor(object):
 
         formatted_short_name = pdp.format_short_name(truth_da)
         formatted_short_short_name = self._format_short_short_name(truth_da)
+
+        if (self.fig_output_label is None):
+            data_names_str = self.data_names_str 
+        else:
+            data_names_str = f"{self.fig_output_label}."
+        
         if (stat_type == "count"):
-            fig_name = f"timeseries.{self.data_names_str}{fig_name_prefix}.{time_period_str}.{self.region}.png"
+            fig_name = f"timeseries.{data_names_str}{fig_name_prefix}.{time_period_str}.{self.region}.png"
         else:
             if full_short_name_in_fig_name:
-                fig_name = f"timeseries.{self.data_names_str}{fig_name_prefix}.{formatted_short_name}.{time_period_str}.{self.region}.png"
+                fig_name = f"timeseries.{data_names_str}{fig_name_prefix}.{formatted_short_name}.{time_period_str}.{self.region}.png"
             else:
-                fig_name = f"timeseries.{self.data_names_str}{fig_name_prefix}.{formatted_short_short_name}.{time_period_str}.{self.region}.png"
+                fig_name = f"timeseries.{data_names_str}{fig_name_prefix}.{formatted_short_short_name}.{time_period_str}.{self.region}.png"
         dtimes, time_dim, dt_format = self._create_datetime_list_from_da_time_dim(truth_da)
        
         # Plot the data
         fig = plt.figure(figsize = (15, 10))
         for data_name, data_array in data_dict.items():
-            if (data_name == self.truth_data_name) and not(plot_truth_data):
+            # Don't plot truth data if plotting error data (error of truth data will be zero)
+            if (data_name == self.truth_data_name) and ("error" in stat_type): 
                 continue
             color = ppu.datasets_colors_dict[data_name]
             data_array.plot(label = data_name, color = color, linewidth = 2.5, linestyle = "solid", zorder = 1)
@@ -2762,9 +2811,8 @@ class PrecipVerificationProcessor(object):
         plt.tight_layout()
 
         # Calculate basic statistics and annotate on the plot
-        # Only calculate these statistics if it makes sense to (plot_truth_data_name = True,
-        # so there is a truth timeseries against which to calculate stats) and calc_stats = True.
-        if (plot_truth_data and calc_stats): 
+        # Only calculate these statistics if it makes sense to (not and error statistitc)
+        if calc_stats and ("error" not in stat_type):
             print("Calculating statistics to annotate timeseries plot")
             if (num_da < 3):
                 ann_pos_step = 0.40
@@ -2866,7 +2914,10 @@ class PrecipVerificationProcessor(object):
         # Plot data
         for dtime in data_dict.keys():
             da_dict_this_dtime = data_dict[dtime]
-            data_names_str = "".join(f"{key}." for key in da_dict_this_dtime.keys())
+            if (self.fig_output_label is None):
+                data_names_str = self.data_names_str 
+            else:
+                data_names_str = f"{self.fig_output_label}."
 
             # Calculate reasonable axis ticks and bounds 
             # Compile lists of maximum bins and minimum probabilities

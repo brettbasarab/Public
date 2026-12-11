@@ -463,6 +463,7 @@ datasets_colors_dict = {"AORC":                                     "blue",
                         "GFS":                                      "gold",
                         "HRRR":                                     "cyan",
                         "HRRR-06hr":                           "slategrey",
+                        "HRRRCast":                          "deepskyblue",
                         "IMERG":                                   "green",
                         "NestedEagle":                             "black",
                         "NestedEagle-fhr06":                       "black",
@@ -496,6 +497,7 @@ datasets_linestyles_dict = {"AORC":                   DatasetPlotStyle(color = "
                             "GFS":                    DatasetPlotStyle(color = "gold", linestyle = "solid"),
                             "HRRR":                   DatasetPlotStyle(color = "cyan", linestyle = "solid"),
                             "HRRR-06hr":              DatasetPlotStyle(color = "slategrey", linestyle = "solid"),
+                            "HRRRCast":               DatasetPlotStyle(color = "deepskyblue", linestyle = "solid"),
                             "IMERG":                  DatasetPlotStyle(color = "green", linestyle = "solid"),
                             "NestedEagle":            DatasetPlotStyle(color = "black", linestyle = "solid"),
                             "NestedEagle-fhr06":      DatasetPlotStyle(color = "black", linestyle = "solid"),
@@ -1043,6 +1045,8 @@ def create_gridded_subplots(num_da, proj = ccrs.PlateCarree(), layout = "grid"):
             for i in range(1, num_da + 1):
                 if (num_da == 2):
                     axes_list.append(plt.subplot(int(num_da/2), 2, i, projection = proj)) 
+                elif np.sqrt(num_da).is_integer(): # Quick fix for EXCEED: square plots for 4, 9, 16, 25 datasets, etc.
+                    axes_list.append(plt.subplot(int(np.sqrt(num_da)), int(np.sqrt(num_da)), i, projection = proj))
                 elif (num_da % 2) == 0:
                     axes_list.append(plt.subplot(2, int(num_da/2), i, projection = proj))
                 else:

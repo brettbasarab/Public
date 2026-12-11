@@ -9,21 +9,20 @@ truth_data_name: "AORC"
 data_names: ["AORC",
              "CONUS404",
              "NestedReplay", 
-             "CorrDiffMember00GEFS",
-             "CorrDiffMember01GEFS",
-             "CorrDiffMember02GEFS",
-             "CorrDiffMember03GEFS",
-             "CorrDiffEnsembleMeanGEFS",
+             "SRFuXi_QM_mem01",
+             "SRFuXi_QM_mem02",
+             "SRFuXi_QM_mem03",
+             "SRFuXi_QM_mem04",
+             "SRFuXi_QM_mem05",
+             "SRFuXi_QM_mem06",
+             "SRFuXi_QM_mem07",
+             "SRFuXi_QM_mem08",
+             "CorrDiffMember00ERA5",
+             "CorrDiffMember01ERA5",
+             "CorrDiffMember02ERA5",
+             "CorrDiffMember03ERA5",
+             #"CorrDiffEnsembleMeanERA5",
             ] 
-#data_names: ["AORC",
-#             "CONUS404",
-#             "NestedReplay", 
-#             "CorrDiffMember00ERA5",
-#             "CorrDiffMember01ERA5",
-#             "CorrDiffMember02ERA5",
-#             "CorrDiffMember03ERA5",
-#             "CorrDiffEnsembleMeanERA5",
-#            ] 
 data_grid: "AORC"
 grid_cell_size: 0.033332 
 input_format: "nc" # 'zarr' or 'netcdf' (or 'nc')
@@ -61,7 +60,7 @@ stats_config:
 # Which statistics to calculate and plot
 do_stats:
   cmaps: # Contour maps of basic statistics: 'all', 'mean', 'pctls'
-  fss: True # Calculate FSS using amount thresholds
+  fss: False # Calculate FSS using amount thresholds
   fss_ari: False # Calculate FSS using ARI grid thresholds
   fss_pctl: False # Calculate FSS using percentile thresholds
   fss_timeseries: False # Timeseries of FSS at selected threshold over entire evaluation time period
@@ -72,6 +71,11 @@ do_stats:
 
 # Increase font size of plot labels for poster
 poster: False
+
+# String to replace long list of individual concatenated dataset names
+# in output figures. Useful if there are many datasets, e.g., for EXCEED.
+# Set to None to include dataset names in figure output names
+fig_output_label: "EXCEED"
 
 # Whether to write calculated statistics to netCDF
 write_to_nc: False 

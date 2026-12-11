@@ -1641,6 +1641,7 @@ class CorrDiffDataProcessor(object):
                  start_dt_str,
                  end_dt_str,
                  native_data_dir = "/data/bbasarab/netcdf/EXCEED_NativeData/CorrDiff",
+                 native_temporal_res = 1, 
                  training_data_name = "era5", # or 'gefs' or ''
                  region = "CONUS",
                  user_dir = "bbasarab"):
@@ -1648,8 +1649,8 @@ class CorrDiffDataProcessor(object):
         # Process start and end datetime strings into all the date/time info we'll need
         self.start_dt_str = start_dt_str
         self.end_dt_str = end_dt_str
-        self.start_dt = check_model_valid_dt_format(self.start_dt_str, resolution = 3)
-        self.end_dt = check_model_valid_dt_format(self.end_dt_str, resolution = 3)
+        self.start_dt = check_model_valid_dt_format(self.start_dt_str, resolution = 1)
+        self.end_dt = check_model_valid_dt_format(self.end_dt_str, resolution = 1)
         self.first_day_dt = dt.datetime(self.start_dt.year, self.start_dt.month, self.start_dt.day)
         self.final_day_dt = dt.datetime(self.end_dt.year, self.end_dt.month, self.end_dt.day)
 
@@ -1659,6 +1660,7 @@ class CorrDiffDataProcessor(object):
         self.period_end_time_dim_str = utils.period_end_time_dim_str
  
         # File reading/writing and plotting
+        self.native_temporal_res = native_temporal_res
         self.native_data_dir = native_data_dir
         self.training_data_name = training_data_name
         self.region = region
@@ -1673,7 +1675,7 @@ class CorrDiffDataProcessor(object):
         self._construct_input_file_list()
         self._read_input_files()
 
-        # Extract 3-hourly accumulated precipitation amounts (native CorrDiff data are 3-hourly) 
+        # Extract hourly accumulated precipitation amounts (native CorrDiff data are hourly) 
         self._process_corrdiff_native_accum_precip()
 
     ##### GETTER METHODS (CorrDiffDataProcessor) #####
@@ -1681,7 +1683,7 @@ class CorrDiffDataProcessor(object):
         match temporal_res:
             case "native":
                 data_array = self.corrdiff_native_accum_precip
-            case 3: 
+            case 1: 
                 data_array = self.corrdiff_native_accum_precip
             case _:
                 data_array = self._calculate_corrdiff_accum_precip(time_period_hours = temporal_res)
@@ -1709,7 +1711,7 @@ class CorrDiffDataProcessor(object):
         current_dt = self.start_dt
         self.valid_dt_list = [current_dt]
         while (current_dt != self.end_dt):
-            current_dt += dt.timedelta(hours = 3)
+            current_dt += dt.timedelta(hours = 1)
             self.valid_dt_list.append(current_dt)
 
         # Now construct list of valid days (CorrDiff files are daily) 
@@ -1732,7 +1734,7 @@ class CorrDiffDataProcessor(object):
             self.input_file_list.append(file_path)
             
     def _read_input_files(self):
-        print(f"Reading CorrDiff data from netCDF files into xarray Dataset")
+        print(f"Reading CorrDiff data from netCDF files (in {self.native_data_dir}) into xarray Dataset")
         ds = xr.open_mfdataset(self.input_file_list)
             
         # In CorrDiff native grid datasets, the lat/lon arrays exist as
@@ -1742,7 +1744,7 @@ class CorrDiffDataProcessor(object):
     # Process CorrDiff native precip data from (time * lead_time) dimensions to 'reanalysis-like' single period_end_time dimension 
     def _process_corrdiff_native_accum_precip(self):
         da = self.xr_dataset["tp"]
-        da = da.sel(lead_time = slice(3, 24))
+        da = da.sel(lead_time = slice(1, 24)) # Use lead times [1, 24] (excluding lead_time = 0)
 
         init_dtimes = [pd.Timestamp(i) for i in da.time.values]
         lead_times = da.lead_time.values
@@ -1754,24 +1756,29 @@ class CorrDiffDataProcessor(object):
 
         self.corrdiff_native_accum_precip = xr.concat(da_list_to_concat, dim = "period_end_time")
         add_attributes_to_data_array(self.corrdiff_native_accum_precip,
-                                     short_name = f"03-hour precipitation",
-                                     long_name = f"Precipitation accumulated over the prior 3 hours",
+                                     short_name = f"01-hour precipitation",
+                                     long_name = f"Precipitation accumulated over the prior hour",
                                      units = "mm", 
-                                     interval_hours = 3)
+                                     interval_hours = 1)
 
+        # Drop time and lead time coordinates since we now use period end time
+        self.corrdiff_native_accum_precip = self.corrdiff_native_accum_precip.drop_vars("time")
+        self.corrdiff_native_accum_precip = self.corrdiff_native_accum_precip.drop_vars("lead_time")
+
+        # Select appropriate time dimensions based on self.start_dt and self.end_dt
+        self.corrdiff_native_accum_precip = self.corrdiff_native_accum_precip.loc[f"{self.start_dt:%Y-%m-%d %H:%M:%S}":f"{self.end_dt:%Y-%m-%d %H:%M:%S}"] 
+
+        # NOTE: Not currently implemented since we now expect hourly totals
         # If processing GEFS-driven data, each '3-hourly' total will actually be hourly, so
         # multiply by 3 to approximate (extremely crudely) 3-hourly totals per a 20261029
-        # email from Sepideh Khajehei (NVIDIA).
-        if (self.training_data_name == "gefs"):
-            self.corrdiff_native_accum_precip *= 3  
+        # email from Sepideh Khajehei (NVIDIA)
+        #if (self.training_data_name == "gefs"):
+        #    self.corrdiff_native_accum_precip *= 3  
 
-    # Sum totals at the CorrDiff native 3-hourly temporal resolution to derive totals over longer time periods
+    # Sum totals at the CorrDiff native hourly temporal resolution to derive totals over longer time periods
     # (3, 6, 12, 24 hours...).
-    def _calculate_corrdiff_accum_precip(self, time_period_hours = 3):
-        if (time_period_hours < 3):
-            print("Error: Highest temporal resolution of CorrDiff data is 3 hours")
-
-        time_step = int(time_period_hours/3)
+    def _calculate_corrdiff_accum_precip(self, time_period_hours = 1):
+        time_step = int(time_period_hours/self.native_temporal_res)
         raw_data = self.corrdiff_native_accum_precip
         roller = raw_data.rolling({self.period_end_time_dim_str: time_step})
         accum_precip_data_array = roller.sum()[(time_step - 1)::time_step,:,:]
@@ -2133,6 +2140,205 @@ class CONUS404DataProcessor(object):
             print(f"No data at {spatial_res} spatial resolution; use 'native', 'dest_grid', or 'model'")
             return
 
+# NOTE: This class does not include the capability to perform any 
+# interpolation. Interpolation of HRRRCast data from its 2D grid is
+# handled by interp_with_xesmf.py
+class HRRRCastDataProcessor(object):
+    def __init__(self,
+                 start_dt_str,
+                 end_dt_str,
+                 native_data_dir = "/data/bbasarab/netcdf/EXCEED_NativeData/HRRRCast",
+                 region = "CONUS",
+                 user_dir = "bbasarab"):
+
+        # Process start and end datetime strings into all the date/time info we'll need
+        self.start_dt_str = start_dt_str
+        self.end_dt_str = end_dt_str
+        self.start_dt = check_model_valid_dt_format(self.start_dt_str, resolution = 1)
+        self.end_dt = check_model_valid_dt_format(self.end_dt_str, resolution = 1)
+        self.first_day_dt = dt.datetime(self.start_dt.year, self.start_dt.month, self.start_dt.day)
+        self.final_day_dt = dt.datetime(self.end_dt.year, self.end_dt.month, self.end_dt.day)
+
+        # Set time dimension names
+        self.time_dim_name = utils.time_dim_str 
+        self.period_begin_time_dim_str = utils.period_begin_time_dim_str 
+        self.period_end_time_dim_str = utils.period_end_time_dim_str
+ 
+        # File reading/writing and plotting
+        self.native_data_dir = native_data_dir
+        self.region = region
+        self.user_dir = user_dir
+        self.home_dir = os.path.join("/home", self.user_dir)
+        self.data_dir = os.path.join("/data", self.user_dir) 
+        self.plot_output_dir = os.path.join(self.home_dir, "plots") 
+        self.netcdf_output_dir = os.path.join(self.data_dir, "netcdf")        
+
+        # Read native precipitation data that we will process 
+        self._construct_valid_dt_lists()
+        self._construct_input_file_list()
+
+        # Extract hourly accumulated precipitation amounts (native HRRRCast data are hourly) 
+        self._process_hrrrcast_native_accum_precip()
+
+    ##### GETTER METHODS (HRRRCastDataProcessor) #####
+    def get_precip_data(self, temporal_res = "native", load = False):
+        match temporal_res:
+            case "native":
+                data_array = self.hrrrcast_native_accum_precip
+            case 1: 
+                data_array = self.hrrrcast_native_accum_precip
+            case _:
+                data_array = self._calculate_hrrrcast_accum_precip(time_period_hours = temporal_res)
+
+        if load:
+            print(f"Loading precip data for HRRRCast")
+            data_array.load()
+
+        return data_array
+ 
+    def how_to_get_precip_data(self):
+        print("**** HOW TO GET HRRRCast PRECIP DATA:")
+        print("Call get_precip_data(temporal_res = 'native', load = False)")
+        print("The argument temporal_res can be 'native' or an integer representing the desired temporal resolution in hours")
+
+    ##### PRIVATE METHODS (HRRRCastDataProcessor) #####
+    def _construct_valid_dt_lists(self):
+        # Construct datetimes valid at end of each period (this is how HRRRCast data are presented)
+        current_dt = self.start_dt
+        self.valid_dt_list = [current_dt]
+        while (current_dt != self.end_dt):
+            current_dt += dt.timedelta(hours = 1)
+            self.valid_dt_list.append(current_dt)
+
+        # Now construct list of valid days (HRRRCast files are daily) 
+        self.daily_dt_list = list(dateutil.rrule.rrule(dateutil.rrule.DAILY, dtstart = self.first_day_dt, until = self.final_day_dt))
+
+    def _construct_input_file_list(self):
+        self.input_file_list = []
+        for valid_dt in self.valid_dt_list:
+            file_base_pattern = f"hrrrcast_m00_valid{valid_dt:%Y%m%d%H}.nc"
+            file_path = os.path.join(self.native_data_dir, file_base_pattern)
+
+            # Proceed to next file if a file doesn't exist (but need to handle any data gaps correctly)
+            if (not os.path.exists(file_path)):
+                print(f"Warning: Input file path {file_path} does not exist")
+                continue
+
+            self.input_file_list.append(file_path)
+            
+    # Process HRRRCast native precip data from (time * lead_time) dimensions to 'reanalysis-like' single period_end_time dimension 
+    def _process_hrrrcast_native_accum_precip(self):
+        print(f"Reading HRRRCast data from netCDF files into xarray Dataset")
+
+        da_list_to_concat = [] 
+        for ifi in self.input_file_list:
+            single_file_precip = xr.open_dataset(ifi)["APCP"]
+            
+            init_dtime = pd.Timestamp(single_file_precip.time.values[0])
+            lead_time = single_file_precip.lead_time.values[0].item()/10**9/3600 # Yep, lead_time is presented in nanoseconds :(
+            period_end_time = init_dtime + pd.Timedelta(hours = lead_time)
+
+            da_list_to_concat.append(single_file_precip[0,0,:,:].expand_dims(dim = {"period_end_time": [period_end_time]}))
+        
+        self.hrrrcast_native_accum_precip = xr.concat(da_list_to_concat, dim = "period_end_time")
+        add_attributes_to_data_array(self.hrrrcast_native_accum_precip,
+                                     short_name = f"01-hour precipitation",
+                                     long_name = f"Precipitation accumulated over the prior 1 hour",
+                                     units = "mm", 
+                                     interval_hours = 1)
+           
+        # FIXME: Needed for HRRRCast? 
+        # In HRRRCast native grid datasets, the lat/lon arrays exist as
+        # da variables rather than coordinates. Add them as coordinates.
+        #self.xr_dataset = ds.set_coords(["latitude", "longitude"])
+
+    # Process HRRRCast native precip data from (time * lead_time) dimensions to 'reanalysis-like' single period_end_time dimension 
+    """
+    def _process_hrrrcast_native_accum_precip(self):
+        da = self.xr_dataset["APCP"]
+        
+        init_dtimes = [pd.Timestamp(i) for i in da.time.values]
+        lead_times = [i.item()/10**9/3600 for i in da.lead_time.values] # Yep, lead_time is presented in nanoseconds :(
+        period_end_times = [dtime + pd.Timedelta(hours = i) for dtime in init_dtimes for i in lead_times] 
+
+        da_list_to_concat = []
+        for d in init_dtimes:
+            for l in lead_times:
+                da_list_to_concat.append(da.sel(time = d, lead_time = l).expand_dims(dim = {"period_end_time": [d + pd.Timedelta(hours = l)]}))
+
+        self.hrrrcast_native_accum_precip = xr.concat(da_list_to_concat, dim = "period_end_time")
+        add_attributes_to_data_array(self.hrrrcast_native_accum_precip,
+                                     short_name = f"03-hour precipitation",
+                                     long_name = f"Precipitation accumulated over the prior 3 hours",
+                                     units = "mm", 
+                                     interval_hours = 3)
+
+        # If processing GEFS-driven data, each '3-hourly' total will actually be hourly, so
+        # multiply by 3 to approximate (extremely crudely) 3-hourly totals per a 20261029
+        # email from Sepideh Khajehei (NVIDIA).
+        if (self.training_data_name == "gefs"):
+            self.hrrrcast_native_accum_precip *= 3
+    """ 
+
+    # Sum totals at the HRRRCast native 3-hourly temporal resolution to derive totals over longer time periods
+    # (3, 6, 12, 24 hours...).
+    def _calculate_hrrrcast_accum_precip(self, time_period_hours = 1):
+        if (time_period_hours < 1):
+            print("Error: Highest temporal resolution of HRRRCast data is 1 hours")
+
+        time_step = int(time_period_hours/1)
+        raw_data = self.hrrrcast_native_accum_precip
+        roller = raw_data.rolling({self.period_end_time_dim_str: time_step})
+        accum_precip_data_array = roller.sum()[(time_step - 1)::time_step,:,:]
+
+        add_attributes_to_data_array(accum_precip_data_array,
+                                     short_name = f"{time_period_hours:02d}-hour precipitation",
+                                     long_name = f"Precipitation accumulated over the prior {time_period_hours} hour(s)",
+                                     units = self.hrrrcast_native_accum_precip.units,
+                                     interval_hours = time_period_hours)
+
+        return accum_precip_data_array
+    
+    ##### PUBLIC METHODS (HRRRCastDataProcessor) #####
+    # Outputs data at native HRRRCast resolution only
+    def write_precip_data_to_netcdf(self,
+                                    temporal_res = "native",
+                                    spatial_res = "native",
+                                    file_cadence = "day",
+                                    mean_only = False, 
+                                    testing = False):
+        # Get data to write
+        full_data_array = self.get_precip_data(temporal_res = temporal_res, load = True)
+
+        # Configure output-related strings
+        output_var_name = f"precipitation_{temporal_res:02d}_hour"
+        formatted_short_name = f"{temporal_res:02d}_hour_precipitation"
+        output_grid_string = set_grid_name_for_file_names("native")
+        
+        # Construct timestamp format
+        if (temporal_res == "native"):
+            timestamp_format = "%Y%m%d.%H%M"
+        elif (temporal_res < 24):
+            timestamp_format = "%Y%m%d.%H"
+        else:
+            timestamp_format = "%Y%m%d"
+
+        # Write individual ensemble members
+        output_da.name = output_var_name
+        
+        # Construct file directory
+        fname_prefix = f"HRRRCast.{output_grid_string}.{formatted_short_name}"
+        dir_name = os.path.join(self.netcdf_output_dir, fname_prefix)
+        
+        write_data_array_to_netcdf(output_da,
+                                   output_var_name,
+                                   dir_name,
+                                   fname_prefix,
+                                   timestamp_format,
+                                   temporal_res = temporal_res,
+                                   file_cadence = file_cadence,
+                                   testing = testing)
+            
 class NestedReplayDataProcessor(object):
     def __init__(self,
                  start_dt_str,
@@ -2223,7 +2429,7 @@ class NestedReplayDataProcessor(object):
             current_dt += dt.timedelta(hours = self.native_temporal_res)
             self.valid_dt_list.append(current_dt)
 
-        # Now construct list of valid days (PSL AORC files separated by day)
+        # Now construct list of valid days (NestedReplay files separated by day)
         self.daily_dt_list = list(dateutil.rrule.rrule(dateutil.rrule.DAILY, dtstart = self.first_day_dt, until = self.final_day_dt))
 
     def _construct_input_file_list(self):
