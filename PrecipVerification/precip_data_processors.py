@@ -2141,6 +2141,177 @@ class CONUS404DataProcessor(object):
             return
 
 # NOTE: This class does not include the capability to perform any 
+# interpolation, because CSU ML-downscaled data for the EXCEED project
+# are already on the desired AORC destination grid. Interpolation to other
+# grids is handled by interp_with_xesmf.py
+class CSU_EXCEED_ERA5DataProcessor(object):
+    def __init__(self,
+                 start_dt_str,
+                 end_dt_str,
+                 native_data_dir = "/data/bbasarab/netcdf/EXCEED_NativeData/CSU_EXCEED_ERA5",
+                 member = 1,
+                 region = "CONUS",
+                 user_dir = "bbasarab"):
+
+        # Process start and end datetime strings into all the date/time info we'll need
+        self.start_dt_str = start_dt_str
+        self.end_dt_str = end_dt_str
+        self.start_dt = check_model_valid_dt_format(self.start_dt_str, resolution = 1)
+        self.end_dt = check_model_valid_dt_format(self.end_dt_str, resolution = 1)
+        self.first_day_dt = dt.datetime(self.start_dt.year, self.start_dt.month, self.start_dt.day)
+        self.final_day_dt = dt.datetime(self.end_dt.year, self.end_dt.month, self.end_dt.day)
+
+        # Set time dimension names
+        self.time_dim_name = utils.time_dim_str 
+        self.period_begin_time_dim_str = utils.period_begin_time_dim_str 
+        self.period_end_time_dim_str = utils.period_end_time_dim_str
+ 
+        # File reading/writing and plotting
+        self.member = member
+        self.native_data_dir = os.path.join(native_data_dir, f"SRFuXi_QM_mem{self.member:02d}.AorcGrid.01_hour_precipitation")
+        self.region = region
+        self.user_dir = user_dir
+        self.home_dir = os.path.join("/home", self.user_dir)
+        self.data_dir = os.path.join("/data", self.user_dir) 
+        self.plot_output_dir = os.path.join(self.home_dir, "plots") 
+        self.netcdf_output_dir = os.path.join(self.data_dir, "netcdf")        
+
+        # Read native precipitation data that we will process 
+        self._construct_valid_dt_lists()
+        self._construct_input_file_list()
+
+        # Extract hourly accumulated precipitation amounts (native CSU EXCEED ERA5 downscaled data are hourly)
+        self._process_csu_era5downscaled_native_accum_precip() 
+
+    ##### GETTER METHODS (CSU_EXCEED_ERA5DataProcessor) #####
+    def get_precip_data(self, temporal_res = "native", load = False):
+        match temporal_res:
+            case "native":
+                data_array = self.csu_era5_downscaled_native_accum_precip
+            case 1: 
+                data_array = self.csu_era5_downscaled_native_accum_precip
+            case _:
+                data_array = self._calculate_csu_era5_downscaled_accum_precip(time_period_hours = temporal_res)
+
+        if load:
+            print(f"Loading precip data for CSU EXCEED ERA5 downscaled data")
+            data_array.load()
+
+        return data_array
+ 
+    def how_to_get_precip_data(self):
+        print("**** HOW TO GET CSU EXCEED ERA5 DOWNSCALED PRECIP DATA:")
+        print("Call get_precip_data(temporal_res = 'native', load = False)")
+        print("The argument temporal_res can be 'native' or an integer representing the desired temporal resolution in hours")
+
+    ##### PRIVATE METHODS (CSU_EXCEED_ERA5DataProcessor) #####
+    def _construct_valid_dt_lists(self):
+        # Construct datetimes valid at end of each period (this is how CSU EXCEED ERA5 downscaled data are presented)
+        current_dt = self.start_dt
+        self.valid_dt_list = [current_dt]
+        while (current_dt != self.end_dt):
+            current_dt += dt.timedelta(hours = 1)
+            self.valid_dt_list.append(current_dt)
+
+        # Now construct list of valid days (CSU_EXCEED_ERA5DataProcessor files are daily) 
+        self.daily_dt_list = list(dateutil.rrule.rrule(dateutil.rrule.DAILY, dtstart = self.first_day_dt, until = self.final_day_dt))
+
+    def _construct_input_file_list(self):
+        self.input_file_list = []
+        for valid_dt in self.daily_dt_list:
+            file_base_pattern = f"SRFuXi_QM_mem{self.member:02d}.AorcGrid.01_hour_precipitation.{valid_dt:%Y%m%d}.nc"
+            file_path = os.path.join(self.native_data_dir, file_base_pattern)
+
+            # Proceed to next file if a file doesn't exist (but need to handle any data gaps correctly)
+            if (not os.path.exists(file_path)):
+                print(f"Warning: Input file path {file_path} does not exist")
+                continue
+
+            self.input_file_list.append(file_path)
+            
+    # Process CSU EXCEED ERA5 downscaled native precip data 
+    def _process_csu_era5downscaled_native_accum_precip(self):
+        print(f"Reading CSU ERA5-downscaled data from netCDF files into xarray Dataset")
+
+        # Address missing times in native dataset using xarrays' reindex method 
+        # and filling missing values with zeros
+        native_precip = xr.open_mfdataset(self.input_file_list)["precipitation_01_hour"]
+        complete_period_end_times = pd.date_range(start = self.start_dt, end = self.end_dt, freq = "h")
+        self.csu_era5_downscaled_native_accum_precip = native_precip.reindex(period_end_time = complete_period_end_times, fill_value = 0)
+        
+        print(f"Native precip shape, start_dt, end_dt (before adding zero-valued data for missing times):\n"
+              f"\t{native_precip.shape}\n"
+              f"\t{native_precip.period_end_time.values[0]}\n"
+              f"\t{native_precip.period_end_time.values[-1]}")
+        print(f"Native precip shape, start_dt, end_dt (after adding zero-valued data for missing times):\n"
+              f"\t{self.csu_era5_downscaled_native_accum_precip.shape}\n"
+              f"\t{self.csu_era5_downscaled_native_accum_precip.period_end_time.values[0]}\n"
+              f"\t{self.csu_era5_downscaled_native_accum_precip.period_end_time.values[-1]}")
+        
+        add_attributes_to_data_array(self.csu_era5_downscaled_native_accum_precip,
+                                     short_name = f"01-hour precipitation",
+                                     long_name = f"Precipitation accumulated over the prior 1 hour",
+                                     units = "mm", 
+                                     interval_hours = 1)
+           
+    # Sum totals at the CSU EXCEED ERA5 native 3-hourly temporal resolution to derive totals over longer time periods
+    # (3, 6, 12, 24 hours...).
+    def _calculate_csu_era5_downscaled_accum_precip(self, time_period_hours = 1):
+        if (time_period_hours < 1):
+            print("Error: Highest temporal resolution of CSU ERA5-downscaled data is 1 hours")
+
+        time_step = int(time_period_hours/1)
+        raw_data = self.csu_era5_downscaled_native_accum_precip
+        roller = raw_data.rolling({self.period_end_time_dim_str: time_step})
+        accum_precip_data_array = roller.sum()[(time_step - 1)::time_step,:,:]
+
+        add_attributes_to_data_array(accum_precip_data_array,
+                                     short_name = f"{time_period_hours:02d}-hour precipitation",
+                                     long_name = f"Precipitation accumulated over the prior {time_period_hours} hour(s)",
+                                     units = self.csu_era5_downscaled_native_accum_precip.units,
+                                     interval_hours = time_period_hours)
+
+        return accum_precip_data_array
+    
+    ##### PUBLIC METHODS (CSU_EXCEED_ERA5DataProcessor) #####
+    # Outputs data on AORC grid only (native grid of CSU EXCEED ERA5 downscaled data) 
+    def write_precip_data_to_netcdf(self,
+                                    temporal_res = "native",
+                                    spatial_res = "native",
+                                    file_cadence = "day",
+                                    mean_only = False, 
+                                    testing = False):
+        # Get data to write
+        full_data_array = self.get_precip_data(temporal_res = temporal_res, load = True)
+
+        # Configure output-related strings
+        output_var_name = f"precipitation_{temporal_res:02d}_hour"
+        full_data_array.name = output_var_name
+        formatted_short_name = f"{temporal_res:02d}_hour_precipitation"
+        output_grid_string = set_grid_name_for_file_names("AORC")
+        
+        # Construct timestamp format
+        if (temporal_res == "native"):
+            timestamp_format = "%Y%m%d.%H%M"
+        elif (temporal_res < 24):
+            timestamp_format = "%Y%m%d.%H"
+        else:
+            timestamp_format = "%Y%m%d"
+
+        # Construct file directory
+        fname_prefix = f"SRFuXi_QM_mem{self.member:02d}.{output_grid_string}.{formatted_short_name}"
+        dir_name = os.path.join(self.netcdf_output_dir, fname_prefix)
+        
+        write_data_array_to_netcdf(full_data_array,
+                                   output_var_name,
+                                   dir_name,
+                                   fname_prefix,
+                                   timestamp_format,
+                                   temporal_res = temporal_res,
+                                   file_cadence = file_cadence,
+                                   testing = testing)
+
+# NOTE: This class does not include the capability to perform any 
 # interpolation. Interpolation of HRRRCast data from its 2D grid is
 # handled by interp_with_xesmf.py
 class HRRRCastDataProcessor(object):
@@ -2210,7 +2381,7 @@ class HRRRCastDataProcessor(object):
             current_dt += dt.timedelta(hours = 1)
             self.valid_dt_list.append(current_dt)
 
-        # Now construct list of valid days (HRRRCast files are daily) 
+        # Now construct list of valid days
         self.daily_dt_list = list(dateutil.rrule.rrule(dateutil.rrule.DAILY, dtstart = self.first_day_dt, until = self.final_day_dt))
 
     def _construct_input_file_list(self):
@@ -2252,34 +2423,6 @@ class HRRRCastDataProcessor(object):
         # da variables rather than coordinates. Add them as coordinates.
         #self.xr_dataset = ds.set_coords(["latitude", "longitude"])
 
-    # Process HRRRCast native precip data from (time * lead_time) dimensions to 'reanalysis-like' single period_end_time dimension 
-    """
-    def _process_hrrrcast_native_accum_precip(self):
-        da = self.xr_dataset["APCP"]
-        
-        init_dtimes = [pd.Timestamp(i) for i in da.time.values]
-        lead_times = [i.item()/10**9/3600 for i in da.lead_time.values] # Yep, lead_time is presented in nanoseconds :(
-        period_end_times = [dtime + pd.Timedelta(hours = i) for dtime in init_dtimes for i in lead_times] 
-
-        da_list_to_concat = []
-        for d in init_dtimes:
-            for l in lead_times:
-                da_list_to_concat.append(da.sel(time = d, lead_time = l).expand_dims(dim = {"period_end_time": [d + pd.Timedelta(hours = l)]}))
-
-        self.hrrrcast_native_accum_precip = xr.concat(da_list_to_concat, dim = "period_end_time")
-        add_attributes_to_data_array(self.hrrrcast_native_accum_precip,
-                                     short_name = f"03-hour precipitation",
-                                     long_name = f"Precipitation accumulated over the prior 3 hours",
-                                     units = "mm", 
-                                     interval_hours = 3)
-
-        # If processing GEFS-driven data, each '3-hourly' total will actually be hourly, so
-        # multiply by 3 to approximate (extremely crudely) 3-hourly totals per a 20261029
-        # email from Sepideh Khajehei (NVIDIA).
-        if (self.training_data_name == "gefs"):
-            self.hrrrcast_native_accum_precip *= 3
-    """ 
-
     # Sum totals at the HRRRCast native 3-hourly temporal resolution to derive totals over longer time periods
     # (3, 6, 12, 24 hours...).
     def _calculate_hrrrcast_accum_precip(self, time_period_hours = 1):
@@ -2312,6 +2455,7 @@ class HRRRCastDataProcessor(object):
 
         # Configure output-related strings
         output_var_name = f"precipitation_{temporal_res:02d}_hour"
+        full_data_array.name = output_var_name
         formatted_short_name = f"{temporal_res:02d}_hour_precipitation"
         output_grid_string = set_grid_name_for_file_names("native")
         
@@ -2323,14 +2467,11 @@ class HRRRCastDataProcessor(object):
         else:
             timestamp_format = "%Y%m%d"
 
-        # Write individual ensemble members
-        output_da.name = output_var_name
-        
         # Construct file directory
         fname_prefix = f"HRRRCast.{output_grid_string}.{formatted_short_name}"
         dir_name = os.path.join(self.netcdf_output_dir, fname_prefix)
         
-        write_data_array_to_netcdf(output_da,
+        write_data_array_to_netcdf(full_data_array,
                                    output_var_name,
                                    dir_name,
                                    fname_prefix,

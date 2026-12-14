@@ -449,28 +449,71 @@ def construct_seasonal_string_list():
 # lines on timeseries plots
 datasets_colors_dict = {"AORC":                                     "blue",
                         "CONUS404":                               "purple",
-                        "CorrDiffMember00ERA5":                      "red",
-                        "CorrDiffMember01ERA5":                   "orange",
-                        "CorrDiffMember02ERA5":                     "gold",
-                        "CorrDiffMember03ERA5":                    "green",
-                        "CorrDiffEnsembleMeanERA5":                "coral",
-                        "CorrDiffMember00GEFS":                      "red",
-                        "CorrDiffMember01GEFS":                   "orange",
-                        "CorrDiffMember02GEFS":                     "gold",
-                        "CorrDiffMember03GEFS":                    "green",
-                        "CorrDiffEnsembleMeanGEFS":                "coral",
                         "ERA5":                                      "red",
                         "GFS":                                      "gold",
                         "HRRR":                                     "cyan",
                         "HRRR-06hr":                           "slategrey",
-                        "HRRRCast":                          "deepskyblue",
                         "IMERG":                                   "green",
+                        "Replay":                                 "orange",
+                        # EXCEED: CSU 20CRv3-downscaled datasets; FIXME: add different colors
+                        "MambaSR20_AORCinput":                      "gray",
+                        "MambaSR20_EDM_mem01":                      "gray",
+                        "MambaSR20_EDM_mem02":                      "gray",
+                        "MambaSR20_EDM_mem03":                      "gray",
+                        "MambaSR20_EDM_mem04":                      "gray",
+                        "MambaSR20_EDM_mem05":                      "gray",
+                        "MambaSR20_EDM_mem06":                      "gray",
+                        "MambaSR20_EDM_mem07":                      "gray",
+                        "MambaSR20_EDM_mem08":                      "gray",
+                        "MambaSR20_AORCinput":                   "#7F1D1D",  # Deep Maroon
+                        "MambaSR20_EDM_mem01":                   "#DC2626",  # Crimson Red
+                        "MambaSR20_EDM_mem02":                   "#F87171",  # Salmon / Coral
+                        "MambaSR20_EDM_mem03":                   "#9D174D",  # Raspberry
+                        "MambaSR20_EDM_mem04":                   "#EC4899",  # Hot Pink
+                        "MambaSR20_EDM_mem05":                   "#C026D3",  # Magenta
+                        "MambaSR20_EDM_mem06":                   "#C2410C",  # Burnt Orange
+                        "MambaSR20_EDM_mem07":                   "#F97316",  # Tangerine
+                        "MambaSR20_EDM_mem08":                   "#F59E0B",  # Amber Gold
+                        # EXCEED: CSU ERA5-downscaled datasets plus quantile mapping 
+                        "SRFuXi_QM_mem01":                       "#0B1F52",  # Midnight Navy
+                        "SRFuXi_QM_mem02":                       "#1D4ED8",  # Royal Blue
+                        "SRFuXi_QM_mem03":                       "#60A5FA",  # Sky Blue
+                        "SRFuXi_QM_mem04":                       "#818CF8",  # Periwinkle
+                        "SRFuXi_QM_mem05":                       "#0369A1",  # Ocean Blue
+                        "SRFuXi_QM_mem06":                       "#06B6D4",  # Cyan
+                        "SRFuXi_QM_mem07":                       "#0F766E",  # Deep Teal
+                        "SRFuXi_QM_mem08":                       "#2DD4BF",  # Turquoise
+                        # EXCEED: HRRRCast
+                        "HRRRCast":                          "deepskyblue",
+                        # EXCEED: NVIDIA CorrDiff
+                        "CorrDiffMember00ERA5":                  "#14532D",  # Deep Forest (close to 'darkgreen')
+                        "CorrDiffMember01ERA5":                  "#15803D",  # Pine Green
+                        "CorrDiffMember02ERA5":                  "#4D7C0F",  # Olive / Moss Green
+                        "CorrDiffMember03ERA5":                  "#22C55E",  # Leaf Green
+                        "CorrDiffEnsembleMeanERA5":              "#84CC16",  # Lime Green (more legible on white than pure 'lightgreen')
+                        "CorrDiffMember00GEFS":                  "#14532D",  # Deep Forest (close to 'darkgreen')
+                        "CorrDiffMember01GEFS":                  "#15803D",  # Pine Green
+                        "CorrDiffMember02GEFS":                  "#4D7C0F",  # Olive / Moss Green
+                        "CorrDiffMember03GEFS":                  "#22C55E",  # Leaf Green
+                        "CorrDiffEnsembleMeanGEFS":              "#84CC16",  # Lime Green (more legible on white than pure 'lightgreen')
+                        #"CorrDiffMember00ERA5":                      "red",
+                        #"CorrDiffMember01ERA5":                   "orange",
+                        #"CorrDiffMember02ERA5":                     "gold",
+                        #"CorrDiffMember03ERA5":                    "green",
+                        #"CorrDiffEnsembleMeanERA5":                "coral",
+                        #"CorrDiffMember00GEFS":                      "red",
+                        #"CorrDiffMember01GEFS":                   "orange",
+                        #"CorrDiffMember02GEFS":                     "gold",
+                        #"CorrDiffMember03GEFS":                    "green",
+                        #"CorrDiffEnsembleMeanGEFS":                "coral",
+                        # Nested Eagle
                         "NestedEagle":                             "black",
                         "NestedEagle-fhr06":                       "black",
                         "NestedEagle-fhr12":                       "black",
                         "NestedEagle-fhr24":                       "black",
                         "NestedEagle-fhr48":                       "black",
                         "NestedReplay":                             "teal",
+                        # Nested Replay physics experiments
                         "NestedReplay20CR":                    "darkgreen",
                         "NestedReplayNewPhysics":                  "coral",
                         "NestedReplayDxMflux":                     "coral",
@@ -482,41 +525,16 @@ datasets_colors_dict = {"AORC":                                     "blue",
                         "NRGlSAS":                             "turquoise",
                         "NRGlNoConv":                     "mediumseagreen",
                         "NestedReplayPredictor":               "cadetblue",
-                        "Replay":                                 "orange",
                        }
 
 # Potential replacement if want different linestyles for different versions 
 # of the same dataset (e.g, NestedReplaySAS vs. NestedReplayNoConv)
+# NOTE: Not used as of December 2026
 @dataclasses.dataclass
 class DatasetPlotStyle:
     color: str
     linestyle: str 
-datasets_linestyles_dict = {"AORC":                   DatasetPlotStyle(color = "blue", linestyle = "solid"), 
-                            "CONUS404":               DatasetPlotStyle(color = "purple", linestyle = "solid"),
-                            "ERA5":                   DatasetPlotStyle(color = "red", linestyle = "solid"),
-                            "GFS":                    DatasetPlotStyle(color = "gold", linestyle = "solid"),
-                            "HRRR":                   DatasetPlotStyle(color = "cyan", linestyle = "solid"),
-                            "HRRR-06hr":              DatasetPlotStyle(color = "slategrey", linestyle = "solid"),
-                            "HRRRCast":               DatasetPlotStyle(color = "deepskyblue", linestyle = "solid"),
-                            "IMERG":                  DatasetPlotStyle(color = "green", linestyle = "solid"),
-                            "NestedEagle":            DatasetPlotStyle(color = "black", linestyle = "solid"),
-                            "NestedEagle-fhr06":      DatasetPlotStyle(color = "black", linestyle = "solid"),
-                            "NestedEagle-fhr12":      DatasetPlotStyle(color = "black", linestyle = "solid"),
-                            "NestedEagle-fhr24":      DatasetPlotStyle(color = "black", linestyle = "solid"),
-                            "NestedEagle-fhr48":      DatasetPlotStyle(color = "black", linestyle = "solid"),
-                            "NestedReplay":           DatasetPlotStyle(color = "teal", linestyle = "solid"),
-                            "NestedReplayNewPhysics": DatasetPlotStyle(color = "coral", linestyle = "solid"),
-                            "NestedReplayDxMflux":    DatasetPlotStyle(color = "coral", linestyle = "solid"),
-                            "NestedReplaySAS":        DatasetPlotStyle(color = "teal", linestyle = "dashed"),
-                            "NestedReplayNoConv":     DatasetPlotStyle(color = "teal", linestyle = "dotted"),
-                            "NRGl":                   DatasetPlotStyle(color = "teal", linestyle = "solid"),
-                            "NRGlNewPhysics":         DatasetPlotStyle(color = "coral", linestyle = "solid"),
-                            "NRGlDxMflux":            DatasetPlotStyle(color = "coral", linestyle = "solid"),
-                            "NRGlSAS":                DatasetPlotStyle(color = "turquoise", linestyle = "solid"),
-                            "NRGlNoConv":             DatasetPlotStyle(color = "mediumseagreen", linestyle = "solid"),
-                            "NestedReplayPredictor":  DatasetPlotStyle(color = "cadetblue", linestyle = "solid"),
-                            "Replay":                 DatasetPlotStyle(color = "orange", linestyle = "solid"),
-                           }
+datasets_linestyles_dict = {"AORC": DatasetPlotStyle(color = "blue", linestyle = "solid"),}
 
 # Get the name of the time dimension from a data array
 # looking through all time dimensions defined in utilities.py
@@ -1014,15 +1032,24 @@ def plot_precip_cdf(data_dict, plot_name, fig_name,
 # Label only every-other tick of a colorbar and use "" (blank) for the other ticks
 # This logic is necessary since the lists of colorbar ticks and tick labels must have the same length
 # Useful for small colorbars on multi-panel subplots
-def create_sparse_cbar_ticks(plot_levels, make_integers = True):
+def create_sparse_cbar_ticks(plot_levels, make_integers = True, very_sparse = False):
     if make_integers:
         plot_levels = set_plot_levels_whole_numbers_to_integers(plot_levels)
 
     cbar_tick_labels = []
-    for level in plot_levels[::2]:
-        cbar_tick_labels.append(level)
-        cbar_tick_labels.append("")
+        
+    if very_sparse: # Label every fourth
+        for level in plot_levels[::4]:
+            cbar_tick_labels.append(level)
+            cbar_tick_labels.append("")
+            cbar_tick_labels.append("")
+            cbar_tick_labels.append("")
+    else: # Label every other
+        for level in plot_levels[::2]:
+            cbar_tick_labels.append(level)
+            cbar_tick_labels.append("")
 
+    # FIXME: Address very sparse case
     if (len(cbar_tick_labels) == len(plot_levels) + 1):
         cbar_tick_labels = cbar_tick_labels[:-1]
 
@@ -1032,8 +1059,15 @@ def create_gridded_subplots(num_da, proj = ccrs.PlateCarree(), layout = "grid"):
         if (num_da == 1):
             return [plt.axes(projection = proj)]
 
+
+        # plt.subplot(num_rows, num_columns, index) where index starts from 1.
         axes_list = []
-        if (layout == "vertical"):
+        if (type(layout) is tuple) and (type(layout[0]) is int) and (type(layout[1]) is int):
+            num_da = layout[0] * layout[1]
+            for i in range(1, num_da + 1):
+                axes_list.append(plt.subplot(layout[0], layout[1], i, projection = proj))
+            return axes_list 
+        elif (layout == "vertical"):
             for i in range(1, num_da + 1):
                 axes_list.append(plt.subplot(num_da, 1, i, projection = proj))
             return axes_list 
@@ -1381,6 +1415,7 @@ def how_to_plot_cmap_multi_panel():
           '                      plot_levels = np.arange(0, 85, 5),\n'
           '                      short_name = "precip_data",\n' 
           '                      sparse_cbar_ticks = False,\n'
+          '                      subplot_title_fontsize = 15,\n'
           '                      cmap = DEFAULT_PRECIP_CMAP,\n'
           '                      draw_counties = False,\n'
           '                      draw_gridlines = True,\n'
@@ -1394,6 +1429,7 @@ def plot_cmap_multi_panel(data_dict,
                           plot_levels = np.arange(0, 85, 5),
                           short_name = "precip_data",
                           sparse_cbar_ticks = False,
+                          subplot_title_fontsize = 15,
                           cmap = DEFAULT_PRECIP_CMAP,
                           draw_counties = False, 
                           draw_gridlines = True, 
@@ -1472,7 +1508,7 @@ def plot_cmap_multi_panel(data_dict,
             cbar_tick_labels_rotation, cbar_tick_labels_fontsize = 45, 12
             cbar.ax.set_xticklabels(plot_levels, rotation = cbar_tick_labels_rotation) 
             cbar.ax.tick_params(labelsize = cbar_tick_labels_fontsize)
-            axis.set_title(data_name, fontsize = 16)
+            axis.set_title(data_name, fontsize = subplot_title_fontsize)
 
         # Determine short_name, a short descriptor of the data to use in plot title and figure name
         # Use the keyword arg first, otherwise try to get the short name from the data array attributes.

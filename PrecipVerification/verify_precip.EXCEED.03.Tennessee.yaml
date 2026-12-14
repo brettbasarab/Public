@@ -15,6 +15,14 @@ data_names: ["AORC",
              "MambaSR20_EDM_mem06",
              "MambaSR20_EDM_mem07",
              "MambaSR20_EDM_mem08",
+             "SRFuXi_QM_mem01",
+             "SRFuXi_QM_mem02",
+             "SRFuXi_QM_mem03",
+             "SRFuXi_QM_mem04",
+             "SRFuXi_QM_mem05",
+             "SRFuXi_QM_mem06",
+             "SRFuXi_QM_mem07",
+             "SRFuXi_QM_mem08",
              "CorrDiffMember00ERA5",
              "CorrDiffMember01ERA5",
              "CorrDiffMember02ERA5",
@@ -33,7 +41,7 @@ regions_info:
   "US-Tennessee":
     region_extent: [-94, -80, 31, 40]
     figsize_sp: !!python/tuple [13, 12]
-    figsize: !!python/tuple [13, 9] # Potential figsize for all EXCEED datasets: (16, 10
+    figsize: !!python/tuple [13, 9] # Potential figsize for all EXCEED datasets: (15, 7)
     figsize_errors: !!python/tuple [13, 9]
     subplot_layout: "grid"
     cm_mean_precip_range: [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0]

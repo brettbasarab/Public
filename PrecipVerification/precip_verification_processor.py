@@ -2225,13 +2225,15 @@ class PrecipVerificationProcessor(object):
     def how_to_plot_fss_timeseries(self):
         print("plot_fss_timeseries(eval_radius,\n"
               "                    eval_threshold,\n"
-              "                    plot_levels = None)")
+              "                    plot_levels = None,\n"
+              "                    fontsize = 15)")
 
     # Plot time series of FSS for each valid time (i.e., each individual grid evaluation)
     def plot_fss_timeseries(self,
                             eval_radius,
                             eval_threshold,
-                            plot_levels = None):
+                            plot_levels = None,
+                            fontsize = 15):
         if not(hasattr(self, "fss_dict_by_radius")) or not(hasattr(self, "fss_dict_by_threshold")):
             print("Error: You need to calculate FSS over varying evaluation radii and thresholds")
             return
@@ -2248,21 +2250,21 @@ class PrecipVerificationProcessor(object):
         plt.figure(figsize = (15, 10))
         short_name = pdp.format_short_name(self.da_dict[self.truth_data_name])
         plt.title(f"FSS time series, {self.region} {short_name} (r = {eval_radius:0.2f} {self.fss_eval_radius_units}, t = {eval_threshold:0.1f} {self.fss_eval_threshold_units}): {self.daily_time_period_str}", size = 15)
-        plt.xlabel("Period end time", size = 15)
-        plt.ylabel("Fractions Skill Score (FSS)", size = 15)
+        plt.xlabel("Period end time", size = fontsize) 
+        plt.ylabel("Fractions Skill Score (FSS)", size = fontsize)
         plt.xlim(self.valid_dt_list[0], self.valid_dt_list[-1])
         xticks = self._thin_dtimes_for_xticks(self.valid_dt_list)
         if (self.temporal_res == 24):
             xtick_labels = [f"{xtick:%m/%d}" for xtick in xticks]
         else:
             xtick_labels = [f"{xtick:%m/%d %H}" for xtick in xticks]
-        plt.xticks(xticks, xtick_labels, fontsize = 15, rotation = 60)
+        plt.xticks(xticks, xtick_labels, fontsize = fontsize, rotation = 60)
         if (plot_levels is not None):
             plt.ylim(plot_levels[0], plot_levels[-1])
-            plt.yticks(plot_levels, fontsize = 15)
+            plt.yticks(plot_levels, fontsize = fontsize)
         else:
             plt.ylim(0, 1.0)
-            plt.yticks(np.arange(0, 1.1, 0.1), fontsize = 15) 
+            plt.yticks(np.arange(0, 1.1, 0.1), fontsize = fontsize) 
         plt.grid(True, linewidth = 0.5)
         
         # Plot data
@@ -2285,7 +2287,7 @@ class PrecipVerificationProcessor(object):
             data_names_str = self.data_names_str 
         else:
             data_names_str = f"{self.fig_output_label}."
-        plt.legend(loc = "best", prop = {"size": 15})
+        plt.legend(loc = "best", prop = {"size": fontsize})
         fig_name = f"FSStimeseries.{data_names_str}radius{eval_radius:0.2f}{self.fss_eval_radius_units}.threshold{eval_threshold:0.1f}{self.fss_eval_threshold_units}.{short_name}.{self.daily_time_period_str}.{self.region}.png"
         fig_path = os.path.join(self.plot_output_dir, fig_name)
         print(f"Saving {fig_path}")
@@ -2299,6 +2301,7 @@ class PrecipVerificationProcessor(object):
               '                      plot_cmap = None,\n'
               '                      default_color_map_version = 2,\n'
               '                      extend = "max",\n'
+              '                      subplot_title_fontsize = 15,\n'
               '                      truth_data_contour = None,\n'
               '                      include_colorbar = True,\n'
               '                      cbar_tick_labels = None,\n'
@@ -2314,6 +2317,7 @@ class PrecipVerificationProcessor(object):
                               plot_cmap = None,
                               default_color_map_version = 2,
                               extend = "max",
+                              subplot_title_fontsize = 15,
                               truth_data_contour = None,
                               include_colorbar = True,
                               cbar_tick_labels = None,
@@ -2333,7 +2337,9 @@ class PrecipVerificationProcessor(object):
         # Configure subplot layout
         if (subplot_layout is None):
             subplot_layout = self.region_plot_config.subplot_layout
-        if (subplot_layout != "grid") and (subplot_layout != "vertical") and (subplot_layout != "horizontal"):
+        elif (type(subplot_layout) is tuple):
+            subplot_layout = subplot_layout
+        elif (subplot_layout != "grid") and (subplot_layout != "vertical") and (subplot_layout != "horizontal"):
             subplot_layout = "grid"
  
         # Configure plot levels 
@@ -2397,7 +2403,7 @@ class PrecipVerificationProcessor(object):
                                                        linewidths = 2.5)
 
                 # Set subplot title AFTER plotting to override what xarray will put there using the .plot wrapper
-                axis.set_title(data_name, fontsize = 15 + self.poster_font_increase)
+                axis.set_title(data_name, fontsize = subplot_title_fontsize + self.poster_font_increase)
           
             # Configure colorbar ticks and labels
             if include_colorbar:
@@ -2461,6 +2467,7 @@ class PrecipVerificationProcessor(object):
               '                             plot_cmap = None,\n'
               '                             default_color_map_version = 2,\n'
               '                             extend = "max",\n'
+              '                             subplot_title_fontsize = 15,\n'
               '                             cbar_tick_labels = None,\n'
               '                             cbar_tick_labels_rotation = 60\n'
               '                             cbar_tick_labels_fontsize = None\n'
@@ -2475,6 +2482,7 @@ class PrecipVerificationProcessor(object):
                                      plot_cmap = None,
                                      default_color_map_version = 2,
                                      extend = "max",
+                                     subplot_title_fontsize = 15,
                                      cbar_tick_labels = None,
                                      cbar_tick_labels_rotation = 60,
                                      cbar_tick_labels_fontsize = None,
@@ -2492,7 +2500,9 @@ class PrecipVerificationProcessor(object):
         # Configure subplot layout
         if (subplot_layout is None):
             subplot_layout = self.region_plot_config.subplot_layout
-        if (subplot_layout != "grid") and (subplot_layout != "vertical") and (subplot_layout != "horizontal"):
+        elif (type(subplot_layout) is tuple):
+            subplot_layout = subplot_layout
+        elif (subplot_layout != "grid") and (subplot_layout != "vertical") and (subplot_layout != "horizontal"):
             subplot_layout = "grid"
        
         # Configure plot levels 
@@ -2557,7 +2567,11 @@ class PrecipVerificationProcessor(object):
                     # Configure colorbar ticks and labels
                     if cbar_tick_labels is None:
                         if sparse_cbar_ticks:
-                            final_cbar_tick_labels = ppu.create_sparse_cbar_ticks(plot_levels) # Label every other tick on subplot colorbars
+                            # Label every other or every fourth tick on subplot colorbars
+                            if (self.num_datasets >= 8):
+                                final_cbar_tick_labels = ppu.create_sparse_cbar_ticks(plot_levels, very_sparse = True)
+                            else:
+                                final_cbar_tick_labels = ppu.create_sparse_cbar_ticks(plot_levels, very_sparse = False)
                         else:
                             final_cbar_tick_labels = ppu.set_plot_levels_whole_numbers_to_integers(plot_levels)
                     else:
@@ -2593,10 +2607,10 @@ class PrecipVerificationProcessor(object):
                               xy = (0.86, -0.12), 
                               xytext = (0.86, -0.12), 
                               xycoords = "axes fraction",
-                              size = 14) 
+                              size = subplot_title_fontsize) 
     
                 # Set subplot title AFTER plotting to override what xarray will put there using the .plot wrapper
-                axis.set_title(subplot_title, fontsize = 15 + self.poster_font_increase)
+                axis.set_title(subplot_title, fontsize = subplot_title_fontsize + self.poster_font_increase)
           
             # Create the plot title.
             # If looping through Timestamp objects, they represent period end times. Indicate this explicitly in the title.
@@ -2895,7 +2909,8 @@ class PrecipVerificationProcessor(object):
         print('plot_pdf(da_dict = None,\n'
               '         time_period_type = "full_period",\n'
               '         write_to_nc = False,\n'
-              '         bins = 10 <integer number of bins or array-like>)')
+              '         bins = 10 <integer number of bins or array-like>,\n'
+              '         fontsize = 15)')
         print("NOTE:\n"
               "If data_dict is not None it will be used directly; otherwise self.da_dict will be used.\n")
 
@@ -2904,7 +2919,8 @@ class PrecipVerificationProcessor(object):
                  data_dict = None,
                  time_period_type = "full_period",
                  write_to_nc = False,
-                 bins = 10):
+                 bins = 10,
+                 fontsize = 15):
         if (data_dict is None):
             if not(self.USE_EXTERNAL_DA_DICT):
                 data_dict = self.calculate_pdf(time_period_type = time_period_type, bins = bins) 
@@ -2953,7 +2969,7 @@ class PrecipVerificationProcessor(object):
                 plt.plot(pdf_bins[:-1], pdf_values, label = data_name, color = ppu.datasets_colors_dict[data_name], linewidth = 2.5)
             plt.gca().set_yscale("log")
             plt.grid(True, linewidth = 0.5)
-            plt.legend(loc = "upper right", prop = {"size": 15})
+            plt.legend(loc = "upper right", prop = {"size": fontsize - 1})
 
             # Configure plot title and figure name
             short_name = self.da_dict[self.truth_data_name].short_name
@@ -2962,16 +2978,16 @@ class PrecipVerificationProcessor(object):
                 dt_str = dtime.strftime("%Y%m") 
             elif (type(dtime) is str):
                 dt_str = dtime
-            plt.xlabel(f"{short_name} [{units}]", size = 16)
-            plt.ylabel("Probability", size = 16)
+            plt.xlabel(f"{short_name} [{units}]", size = fontsize)
+            plt.ylabel("Probability", size = fontsize)
             plt.xlim(xticks[0], xticks[-1])
-            plt.xticks(xticks, fontsize = 15 + self.poster_font_increase)
+            plt.xticks(xticks, fontsize = fontsize + self.poster_font_increase)
             if xlabels is not None:
                 plt.gca().set_xticklabels(xlabels, rotation = 45)
             plt.ylim(yticks[0], yticks[-1])
-            plt.yticks(yticks, fontsize = 15 + self.poster_font_increase)
+            plt.yticks(yticks, fontsize = fontsize + self.poster_font_increase)
             title_string = f"{pdp.format_short_name(self.truth_da)} PDF, {self.region}: {dt_str}"
-            plt.title(title_string, size = 16 + self.poster_font_increase, fontweight = "bold")
+            plt.title(title_string, size = fontsize + self.poster_font_increase, fontweight = "bold")
             plt.tight_layout()
 
             # Save figure
