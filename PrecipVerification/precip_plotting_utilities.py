@@ -1059,7 +1059,6 @@ def create_gridded_subplots(num_da, proj = ccrs.PlateCarree(), layout = "grid"):
         if (num_da == 1):
             return [plt.axes(projection = proj)]
 
-
         # plt.subplot(num_rows, num_columns, index) where index starts from 1.
         axes_list = []
         if (type(layout) is tuple) and (type(layout[0]) is int) and (type(layout[1]) is int):
@@ -1297,9 +1296,9 @@ def how_to_plot_cmap_single_panel():
           '                       data_name,\n'
           '                       region,\n'
           '                       plot_levels = np.arange(0, 85, 5),\n'
+          '                       plot_cmap = DEFAULT_PRECIP_CMAP,\n'
           '                       short_name = "precip_data",\n'
           '                       proj_name = "PlateCarree",\n'
-          '                       cmap = DEFAULT_PRECIP_CMAP,\n'
           '                       draw_counties = False,\n'
           '                       draw_gridlines = True,\n'
           '                       extend = "max")')
@@ -1309,9 +1308,9 @@ def plot_cmap_single_panel(data_array,
                            data_name,
                            region,
                            plot_levels = np.arange(0, 85, 5),
+                           plot_cmap = DEFAULT_PRECIP_CMAP,
                            short_name = "precip_data",
                            proj_name = "PlateCarree",
-                           cmap = DEFAULT_PRECIP_CMAP,
                            draw_counties = False, 
                            draw_gridlines = True, 
                            extend = "max"):
@@ -1365,10 +1364,14 @@ def plot_cmap_single_panel(data_array,
         # Plot the data
         if (extend != "min") and (extend != "max") and (extend != "both"):
             extend = "both"
-        plot_handle = data_to_plot.plot(ax = axis, levels = plot_levels, extend = extend, transform = data_proj, cmap = cmap,
-                                        x = xy_coords.x, y = xy_coords.y, 
+        plot_handle = data_to_plot.plot(ax = axis,
+                                        levels = plot_levels, 
+                                        cmap = plot_cmap,
+                                        extend = extend,
+                                        transform = data_proj,
+                                        x = xy_coords.x,
+                                        y = xy_coords.y, 
                                         cbar_kwargs = {"orientation": "horizontal", "ticks": plot_levels})
-
 
         # Configure color bar, axis labels and ticks, title, and figure name
         plot_handle.colorbar.set_label(data_array.units, size = 15) 
@@ -1413,10 +1416,10 @@ def how_to_plot_cmap_multi_panel():
           '                      region,\n'
           '                      figsize = None,\n'
           '                      plot_levels = np.arange(0, 85, 5),\n'
+          '                      plot_cmap = DEFAULT_PRECIP_CMAP,\n'
           '                      short_name = "precip_data",\n' 
-          '                      sparse_cbar_ticks = False,\n'
           '                      subplot_title_fontsize = 15,\n'
-          '                      cmap = DEFAULT_PRECIP_CMAP,\n'
+          '                      sparse_cbar_ticks = False,\n'
           '                      draw_counties = False,\n'
           '                      draw_gridlines = True,\n'
           '                      extend = "max")')
@@ -1426,11 +1429,12 @@ def plot_cmap_multi_panel(data_dict,
                           truth_data_name,
                           region,
                           figsize = None,
+                          subplot_layout = None, 
                           plot_levels = np.arange(0, 85, 5),
+                          plot_cmap = DEFAULT_PRECIP_CMAP,
                           short_name = "precip_data",
-                          sparse_cbar_ticks = False,
                           subplot_title_fontsize = 15,
-                          cmap = DEFAULT_PRECIP_CMAP,
+                          sparse_cbar_ticks = False,
                           draw_counties = False, 
                           draw_gridlines = True, 
                           extend = "max"):
@@ -1466,7 +1470,21 @@ def plot_cmap_multi_panel(data_dict,
             return 
 
         fig = plt.figure(figsize = figsize)
-        axes_list = create_gridded_subplots(num_da, proj, layout = "grid")
+        
+        # Configure subplot layout
+        if (subplot_layout is None):
+            try:
+                subplot_layout = regions_info_dict[region].subplot_layout
+            except KeyError:
+                print(f"Error: Region {region} not in regions_info_dict; so must specify a specific subplot_layout: tuple, 'vertical', 'horizontal', or 'grid'")
+                return 
+        elif (type(subplot_layout) is tuple):
+            subplot_layout = subplot_layout
+        elif (subplot_layout != "grid") and (subplot_layout != "vertical") and (subplot_layout != "horizontal"):
+            subplot_layout = "grid"
+        axes_list = create_gridded_subplots(num_da, proj, layout = subplot_layout)
+
+        # Configure color bar extents 
         if (extend != "min") and (extend != "max") and (extend != "both"):
             extend = "both"
   
@@ -1489,7 +1507,7 @@ def plot_cmap_multi_panel(data_dict,
                                             levels = plot_levels, 
                                             transform = proj, 
                                             extend = extend, 
-                                            cmap = cmap,
+                                            cmap = plot_cmap,
                                             x = xy_coords.x, 
                                             y = xy_coords.y, 
                                             add_colorbar = False)
