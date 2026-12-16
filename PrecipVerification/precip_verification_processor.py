@@ -173,19 +173,11 @@ class PrecipVerificationProcessor(object):
             self.output_dir = output_dir
 
         self.plot_output_dir = os.path.join(self.output_dir, "plots")
-        if not(os.path.exists(self.plot_output_dir)):
-            ret = os.makedirs(self.plot_output_dir)
-            if (ret != 0):
-                print(f"Error: Could not create plot output directory {self.plot_output_dir}")
-                sys.exit(1) 
+        os.makedirs(self.plot_output_dir, exist_ok = True)
         print(f"Plots output directory: {self.plot_output_dir}")
 
         self.stats_output_dir = os.path.join(self.output_dir, "stats")
-        if not(os.path.exists(self.stats_output_dir)):
-            ret = os.makedirs(self.stats_output_dir)
-            if (ret != 0):
-                print(f"Error: Could not create plot output directory {self.stats_output_dir}")
-                sys.exit(1) 
+        os.makedirs(self.stats_output_dir, exist_ok = True)
         print(f"Stats output directory: {self.stats_output_dir}")
 
         # Set pertinent region info (region lat/lon extents; whether region spans meridian, etc.)
