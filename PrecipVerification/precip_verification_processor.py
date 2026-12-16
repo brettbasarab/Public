@@ -15,6 +15,7 @@ import scipy
 import sys
 import utilities as utils
 import xarray as xr
+from matplotlib.colors import LogNorm
 from typing import Any, Dict, Iterable, List, Mapping, Tuple
 
 # TODO (both low priority):
@@ -2994,43 +2995,82 @@ class PrecipVerificationProcessor(object):
             fig_fpath = os.path.join(self.plot_output_dir, fig_name)
             print(f"Saving {fig_fpath}")
             plt.savefig(fig_fpath)
+    
+    def how_to_plot_scatter_plot(self):
+        print(f"plot_scatter_plot(data_dict = None,\n"
+              f"                  axes_labels = None,\n"
+              f"                  do_hist_2d = False,\n"
+              f"                  num_bins_for_hist_2d = 40,\n"
+              f"                  summed_over_time_period = False)")
+        print("NOTE:\n"
+              "If data_dict is not None it will be used directly; otherwise self.da_dict will be used.\n")
 
-    # Basic scatter plot of truth dataset versus other dataset 
-    def plot_scatter_plot(self, data_dict = None, summed_over_time_period = False):
+    # Basic scatter plot of truth dataset versus other dataset
+    # TODO: Add colorbar for 2d_hist plots 
+    def plot_scatter_plot(self,
+                          data_dict = None,
+                          axes_labels = None,
+                          do_hist_2d = False,
+                          num_bins_for_hist_2d = 40,
+                          truth_data_name = None,
+                          summed_over_time_period = False):
         if (data_dict is None):
             data_dict = self.da_dict
-            truth_da = self.truth_da
+
+        if (truth_data_name is None):
+            truth_da = data_dict[self.truth_data_name]
+            truth_data_name = self.truth_data_name
+        else:
+            truth_da = data_dict[truth_data_name]
 
         if summed_over_time_period: 
             data_dict = self.get_summed_data()
-            self.truth_da_summed_time = data_dict[self.truth_data_name]
-            truth_da = self.truth_da_summed_time
+            truth_da = data_dict[truth_data_name]
         
         for data_name, da in data_dict.items(): 
-            if (data_name == self.truth_data_name):
+            if (data_name == truth_data_name):
                 continue
 
-            # Plot data
-            plt.figure(figsize = (10, 10))
+            # Create figure
+            plt.figure(figsize = (13, 13))
             current_axes = pylab.gca()
-            plt.scatter(da, truth_da) 
-            plt.xlabel(f"{data_name} {da.short_name} [{da.units}]", size = 15)
-            plt.ylabel(f"{self.truth_data_name} {self.truth_da.short_name} [{self.truth_da.units}]", size = 15)
+            plt.grid(True, linewidth = 0.5, linestyle = "dashed")
+            plt.xlabel(f"{data_name} {da.short_name} [{da.units}]", size = 15 + self.poster_font_increase)
+            plt.ylabel(f"{truth_data_name} {truth_da.short_name} [{truth_da.units}]", size = 15 + self.poster_font_increase)
+            plt.title(f"{truth_data_name} vs. {data_name}: {da.short_name}, {self.daily_time_period_str}", size = 15 + self.poster_font_increase)
+            if (axes_labels is None):
+                axes_labels, _ = self._calculate_levels_for_cmap({data_name: da, truth_data_name: truth_da})
 
             # Annotate with correlation
-            correlation = self.calculate_pearsonr(da, truth_da)
-            ann_text = f"Corr: {correlation.statistic:0.2f} (p-value: {correlation.pvalue:0.2f})"
-            plt.annotate(ann_text, xy = (0.05, 0.95), xytext = (0.05, 0.95), xycoords = "axes fraction", size = 12)
+            if not(do_hist_2d):
+                correlation = self.calculate_pearsonr(da, truth_da)
+                ann_text = f"Corr: {correlation.statistic:0.3f} (p-value: {correlation.pvalue:0.3f})"
+                plt.annotate(ann_text, xy = (0.05, 0.95), xytext = (0.05, 0.95), xycoords = "axes fraction", size = 15 + self.poster_font_increase)
 
+            # Plot data
+            if do_hist_2d:
+                truth_da_flat = truth_da.values.ravel()
+                da_flat = da.values.ravel()
+                no_nans_truth_da = truth_da_flat[~np.isnan(truth_da_flat)]
+                no_nans_da = da_flat[~np.isnan(truth_da_flat)]
+                plt.hist2d(no_nans_da,
+                           no_nans_truth_da,
+                           bins = (num_bins_for_hist_2d, num_bins_for_hist_2d),
+                           norm = LogNorm(), # Highlight sparse tails
+                           cmin = 1, # Set empty bins to NaN (transparent)
+                           cmap = "viridis")
+                fig_prefix = "hist_2d" 
+            else:
+                plt.scatter(da, truth_da) 
+                fig_prefix = "scatter_plot" 
             # Format plot and save figure
-            plt.title(f"{self.truth_data_name} vs. {data_name} scatter plot: {da.short_name}, {self.daily_time_period_str}", size = 15)
-            plt.grid(True, linewidth = 0.5, linestyle = "dashed")
-            axes_labels, _ = self._calculate_levels_for_cmap({data_name: da, self.truth_data_name: self.truth_da})
-            plot_lims = [axes_labels[0], axes_labels[-1]] 
-            plt.xlim(plot_lims)
-            plt.ylim(plot_lims)
-            plt.plot(plot_lims, plot_lims, color = "black", linewidth = 2.5)
-            fig_name = f"scatter_plot.{self.truth_data_name}.{data_name}.{pdp.format_short_name(da)}.{self.daily_time_period_str}.{self.region}.png"
+            plt.xlim(axes_labels[0], axes_labels[-1])
+            plt.ylim(axes_labels[0], axes_labels[-1])
+            plt.xticks(axes_labels, fontsize = 15 + self.poster_font_increase)
+            plt.yticks(axes_labels, fontsize = 15 + self.poster_font_increase)
+            plt.plot(axes_labels, axes_labels, color = "black", linewidth = 2.5)
+            plt.tight_layout()
+            fig_name = f"{fig_prefix}.{truth_data_name}.{data_name}.{pdp.format_short_name(da)}.{self.daily_time_period_str}.{self.region}.png"
             fig_path = os.path.join(self.plot_output_dir, fig_name)
             print(f"Saving {fig_path}")
             plt.savefig(fig_path)
