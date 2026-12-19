@@ -2140,6 +2140,168 @@ class CONUS404DataProcessor(object):
             print(f"No data at {spatial_res} spatial resolution; use 'native', 'dest_grid', or 'model'")
             return
 
+# NOTE: This class does not yet include the capability to perform any 
+# interpolation, because 20CR data are currently of interest for the EXCEED
+# project, where we want to look at the data at the native 20CR spatial resolution
+# are already on the desired AORC destination grid.
+# Also note this class processes 20CR data provided by CSU for the EXCEED project,
+# which may includes some changes and formatting introduced by CSU (i.e., this is not
+# the 'true' native 20CRv3 data format, hence the class name). 
+class CSU_EXCEED_20CRv3InputDataProcessor(object):
+    def __init__(self,
+                 start_dt_str,
+                 end_dt_str,
+                 native_data_dir = "/data/bbasarab/netcdf/EXCEED_NativeData/CSU_20CR_INPUT",
+                 member = 1,
+                 region = "CONUS",
+                 user_dir = "bbasarab"):
+
+        # Process start and end datetime strings into all the date/time info we'll need
+        self.start_dt_str = start_dt_str
+        self.end_dt_str = end_dt_str
+        self.start_dt = check_model_valid_dt_format(self.start_dt_str, resolution = 3)
+        self.end_dt = check_model_valid_dt_format(self.end_dt_str, resolution = 3)
+        self.first_day_dt = dt.datetime(self.start_dt.year, self.start_dt.month, self.start_dt.day)
+        self.final_day_dt = dt.datetime(self.end_dt.year, self.end_dt.month, self.end_dt.day)
+
+        # Set time dimension names
+        self.time_dim_name = utils.time_dim_str 
+        self.period_begin_time_dim_str = utils.period_begin_time_dim_str 
+        self.period_end_time_dim_str = utils.period_end_time_dim_str
+ 
+        # File reading/writing and plotting
+        self.member = member
+        self.native_data_dir = native_data_dir 
+        self.region = region
+        self.user_dir = user_dir
+        self.home_dir = os.path.join("/home", self.user_dir)
+        self.data_dir = os.path.join("/data", self.user_dir) 
+        self.plot_output_dir = os.path.join(self.home_dir, "plots") 
+        self.netcdf_output_dir = os.path.join(self.data_dir, "netcdf")        
+
+        # Read native precipitation data that we will process 
+        self._construct_valid_dt_lists()
+        self._construct_input_file_list()
+
+        # Extract hourly accumulated precipitation amounts (native CSU EXCEED 20CRv3 data are 3-hourly)
+        self._process_csu_20cr_input_native_accum_precip() 
+
+    ##### GETTER METHODS (CSU_EXCEED_20CRv3InputDataProcessor) #####
+    def get_precip_data(self, temporal_res = "native", load = False):
+        match temporal_res:
+            case "native":
+                data_array = self.csu_20cr_input_native_accum_precip
+            case 3: 
+                data_array = self.csu_20cr_input_native_accum_precip
+            case _:
+                data_array = self._calculate_csu_20cr_input_accum_precip(time_period_hours = temporal_res)
+
+        if load:
+            print(f"Loading precip data for CSU EXCEED 20CRv3 input")
+            data_array.load()
+
+        return data_array
+ 
+    def how_to_get_precip_data(self):
+        print("**** HOW TO GET CSU EXCEED 20CRV3 DOWNSCALED PRECIP DATA:")
+        print("Call get_precip_data(temporal_res = 'native', load = False)")
+        print("The argument temporal_res can be 'native' or an integer representing the desired temporal resolution in hours")
+
+    ##### PRIVATE METHODS (CSU_EXCEED_20CRv3InputDataProcessor) #####
+    def _construct_valid_dt_lists(self):
+        # Construct datetimes valid at end of each period (this is how CSU EXCEED 20CRv3 input data are presented)
+        current_dt = self.start_dt
+        self.valid_dt_list = [current_dt]
+        while (current_dt != self.end_dt):
+            current_dt += dt.timedelta(hours = 1)
+            self.valid_dt_list.append(current_dt)
+
+        # Now construct list of valid days (CSU_EXCEED_20CRv3InputDataProcessor files are daily) 
+        self.daily_dt_list = list(dateutil.rrule.rrule(dateutil.rrule.DAILY, dtstart = self.first_day_dt, until = self.final_day_dt))
+
+    def _construct_input_file_list(self):
+        self.input_file_list = sorted(glob.glob(os.path.join(self.native_data_dir, "*.nc")))
+        for ifi in self.input_file_list:
+            if not(os.path.exists(ifi)):
+                print(f"Error: Input file {ifi} does not exist")
+                sys.exit(1) 
+            
+    # Process CSU EXCEED 20CRv3 input native precip data 
+    def _process_csu_20cr_input_native_accum_precip(self):
+        print(f"Reading CSU 20CRv3 input data from netCDF files into xarray Dataset")
+
+        # Address missing times in native dataset using xarrays' reindex method 
+        # and filling missing values with zeros. Currently only needed for 201406 Big Sioux data.
+        complete_period_end_times = pd.date_range(start = self.start_dt, end = self.end_dt, freq = "3h")
+        native_precip_rate = xr.open_mfdataset(self.input_file_list)["prate"].rename({utils.time_dim_str: utils.period_end_time_dim_str})
+        native_precip_rate = native_precip_rate.reindex(period_end_time = complete_period_end_times, fill_value = 0)
+        #native_precip_rate = native_precip_rate.sel(period_end_time = slice(self.start_dt.strftime(utils.full_date_format_str),
+        #                                                                    self.end_dt.strftime(utils.full_date_format_str)))
+        self.csu_20cr_input_native_accum_precip = native_precip_rate * 3 # Multiply 3-hourly mean precip rates (mm/hr) by 3 to get 3-hourly accumulations (mm).
+        
+        add_attributes_to_data_array(self.csu_20cr_input_native_accum_precip,
+                                     short_name = f"03-hour precipitation",
+                                     long_name = f"Precipitation accumulated over the prior 3 hours",
+                                     units = "mm", 
+                                     interval_hours = 3)
+           
+    # Sum totals at the CSU EXCEED ERA5 native 3-hourly temporal resolution to derive totals over longer time periods
+    # (3, 6, 12, 24 hours...).
+    def _calculate_csu_20cr_input_accum_precip(self, time_period_hours = 3):
+        if (time_period_hours < 3):
+            print("Error: Highest temporal resolution of CSU 20CRv3 input data is 3 hours")
+
+        time_step = int(time_period_hours/3)
+        raw_data = self.csu_20cr_input_native_accum_precip
+        roller = raw_data.rolling({self.period_end_time_dim_str: time_step})
+        accum_precip_data_array = roller.sum()[(time_step - 1)::time_step,:,:]
+
+        add_attributes_to_data_array(accum_precip_data_array,
+                                     short_name = f"{time_period_hours:02d}-hour precipitation",
+                                     long_name = f"Precipitation accumulated over the prior {time_period_hours} hour(s)",
+                                     units = self.csu_20cr_input_native_accum_precip.units,
+                                     interval_hours = time_period_hours)
+
+        return accum_precip_data_array
+    
+    ##### PUBLIC METHODS (CSU_EXCEED_20CRv3InputDataProcessor) #####
+    # Outputs data on AORC grid only (native grid of CSU EXCEED 20CRv3 input data) 
+    def write_precip_data_to_netcdf(self,
+                                    temporal_res = "native",
+                                    spatial_res = "native",
+                                    file_cadence = "day",
+                                    mean_only = False, 
+                                    testing = False):
+        # Get data to write
+        full_data_array = self.get_precip_data(temporal_res = temporal_res, load = True)
+
+        # Configure output-related strings
+        output_var_name = f"precipitation_{temporal_res:02d}_hour"
+        full_data_array.name = output_var_name
+        formatted_short_name = f"{temporal_res:02d}_hour_precipitation"
+        output_grid_string = set_grid_name_for_file_names("native")
+        
+        # Construct timestamp format
+        if (temporal_res == "native"):
+            timestamp_format = "%Y%m%d.%H%M"
+        elif (temporal_res < 24):
+            timestamp_format = "%Y%m%d.%H"
+        else:
+            timestamp_format = "%Y%m%d"
+
+        # Construct file directory
+        fname_prefix = f"20CRv3_mem{self.member:02d}.{output_grid_string}.{formatted_short_name}"
+        dir_name = os.path.join(self.netcdf_output_dir, fname_prefix)
+        
+        write_data_array_to_netcdf(full_data_array,
+                                   output_var_name,
+                                   dir_name,
+                                   fname_prefix,
+                                   timestamp_format,
+                                   temporal_res = temporal_res,
+                                   file_cadence = file_cadence,
+                                   testing = testing)
+
 # NOTE: This class does not include the capability to perform any 
 # interpolation, because CSU ML-downscaled data for the EXCEED project
 # are already on the desired AORC destination grid. Interpolation to other

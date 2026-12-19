@@ -1006,7 +1006,10 @@ class PrecipVerificationProcessor(object):
               '              write_to_nc = False,\n'
               '              bins = 10 <integer number of bins or array-like>)')
         print("NOTE:\n"
-              "If input_data_dict is not None it will be used directly; otherwise self.da_dict will be used.\n")
+              "If input_data_dict is not None it will be used directly; otherwise self.da_dict will be used.\n"
+              "If bins is an integer, it defines the number of equal-width bins in the range.\n"
+              "If bins is a sequence, it defines the bin edges, including the left edge of the first bin\n"
+              "and the right edge of the last bin; in this case, bins may be unequally spaced.")
 
     # Calculate probability density functions (PDFs)
     def calculate_pdf(self,
@@ -2905,7 +2908,10 @@ class PrecipVerificationProcessor(object):
               '         bins = 10 <integer number of bins or array-like>,\n'
               '         fontsize = 15)')
         print("NOTE:\n"
-              "If data_dict is not None it will be used directly; otherwise self.da_dict will be used.\n")
+              "If data_dict is not None it will be used directly; otherwise self.da_dict will be used.\n"
+              "If bins is an integer, it defines the number of equal-width bins in the range.\n"
+              "If bins is a sequence, it defines the bin edges, including the left edge of the first bin\n"
+              "and the right edge of the last bin; in this case, bins may be unequally spaced.")
 
     # TODO: Consider plotting at midpoint of bin rather than left edge of bin
     def plot_pdf(self,
@@ -3003,7 +3009,7 @@ class PrecipVerificationProcessor(object):
               f"                  num_bins_for_hist_2d = 40,\n"
               f"                  summed_over_time_period = False)")
         print("NOTE:\n"
-              "If data_dict is not None it will be used directly; otherwise self.da_dict will be used.\n")
+              "If data_dict is not None it will be used directly; otherwise self.da_dict will be used.")
 
     # Basic scatter plot of truth dataset versus other dataset
     # TODO: Add colorbar for 2d_hist plots 
