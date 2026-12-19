@@ -21,7 +21,6 @@ data_names: ["AORC",
              "CorrDiffMember01ERA5",
              "CorrDiffMember02ERA5",
              "CorrDiffMember03ERA5",
-             #"CorrDiffEnsembleMeanERA5",
             ] 
 data_grid: "AORC"
 grid_cell_size: 0.033332 
