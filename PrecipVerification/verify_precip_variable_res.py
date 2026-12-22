@@ -120,6 +120,16 @@ for data_name, da in da_dict.items():
                                          long_name = "Precipitation accumulated over the prior hour",
                                          interval_hours = 1)
 
+try:
+    output_dir = yaml_data["output_dir"]
+except KeyError:
+    output_dir = None
+
+try:
+    user_dir = yaml_data["user_dir"]
+except KeyError:
+    user_dir = "bbasarab"
+
 # Instantiate PrecipVerificationProcessor class with USE_EXTERNAL_DA_DICT = True
 verif = pvp.PrecipVerificationProcessor(start_dt_str, end_dt_str,
                                         LOAD_DATA = False,
@@ -130,6 +140,8 @@ verif = pvp.PrecipVerificationProcessor(start_dt_str, end_dt_str,
                                         region = region,
                                         region_info = region_info, 
                                         fig_output_label = yaml_data["fig_output_label"],
+                                        user_dir = user_dir, 
+                                        output_dir = output_dir,
                                         temporal_res = temporal_res)
 
 if args.plot_total:
