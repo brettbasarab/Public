@@ -20,8 +20,6 @@ utils.suppress_warnings()
 parser = argparse.ArgumentParser()
 parser.add_argument("yaml_fpath", 
                     help = "Path to yaml file containing verification configuration")
-parser.add_argument("--input_dir", dest = "input_dir", default = utils.data_nc_dir,
-                    help = f"Input directory containing all datasets' subdirectories; default {utils.data_nc_dir}") 
 parser.add_argument("--plot_total", dest = "plot_total", default = False, action = "store_true",
                     help = "Set to plot total accumulated precip over specified time period rather each hourly amount")
 parser.add_argument("--plot_each_time_step", dest = "plot_each_time_step", default = False, action = "store_true",
@@ -46,7 +44,24 @@ region_info = yaml_data["regions_info"][region]
 temporal_res = yaml_data["temporal_res"]
 data_names = yaml_data["data_names"]
 
+input_dir = yaml_data["input_dir"]
+if (input_dir is None) and (args.read_processed_data_directly):
+    print(f"Error: Must specify input directory in yaml file if --read_processed_data_directly flag is set") 
+    sys.exit(1)
+
+try:
+    output_dir = yaml_data["output_dir"]
+except KeyError:
+    output_dir = None
+
+try:
+    user_dir = yaml_data["user_dir"]
+except KeyError:
+    user_dir = "bbasarab"
+
 # Construct DataArray dictionary
+# Precip data in netCDF files already exists in format needed for verification. Read netCDFs directly,
+# bypassing using of PrecipDataProcessor classes 
 da_dict = {}
 if args.read_processed_data_directly:
     for data_name in data_names: 
@@ -56,7 +71,7 @@ if args.read_processed_data_directly:
             grid_str = pdp.set_grid_name_for_file_names("AORC") 
         data_name_str = f"{data_name}.{grid_str}.{temporal_res:02d}_hour_precipitation"
 
-        nc_dir = os.path.join(args.input_dir, data_name_str) 
+        nc_dir = os.path.join(input_dir, data_name_str) 
         print(f"Reading {data_name} data from {nc_dir}")
         if not(os.path.exists(nc_dir)):
             print(f"Error: Input directory {nc_dir} does not exist")
@@ -67,6 +82,7 @@ if args.read_processed_data_directly:
         da = ds[f"precipitation_{temporal_res:02d}_hour"].sel(period_end_time = slice(start_dt.strftime(utils.full_date_format_str),
                                                                                            end_dt.strftime(utils.full_date_format_str)))
         da_dict[data_name] = da
+# Create precip DataArrays using PrecipDataProcessors classes in precip_data_processors.py
 else:
     # 3-hourly data and period beginning; adjust start and end times accordingly
     # Get one additional earlier time so have sufficient data from which to temporally interpolate
@@ -119,16 +135,6 @@ for data_name, da in da_dict.items():
                                          short_name = "01-hour precipitation",
                                          long_name = "Precipitation accumulated over the prior hour",
                                          interval_hours = 1)
-
-try:
-    output_dir = yaml_data["output_dir"]
-except KeyError:
-    output_dir = None
-
-try:
-    user_dir = yaml_data["user_dir"]
-except KeyError:
-    user_dir = "bbasarab"
 
 # Instantiate PrecipVerificationProcessor class with USE_EXTERNAL_DA_DICT = True
 verif = pvp.PrecipVerificationProcessor(start_dt_str, end_dt_str,
